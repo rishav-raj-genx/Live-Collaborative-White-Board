@@ -21,8 +21,17 @@ const pageLabel = document.getElementById("pageLabel");
 
 const toolButtons = document.querySelectorAll(".tool-btn");
 
-let stages = [];
+let stages = [
+  {
+    id: 1,
+    name: "Page 1",
+    history: [],
+    redoStack: [],
+    background: "#ffffff"
+  }
+];
 let currentStageIndex = 0;
+let nextLocalId = 2;
 let currentTool = "pencil";
 let drawing = false;
 let currentAction = null;
@@ -265,11 +274,25 @@ toolButtons.forEach((btn) => {
 });
 
 undoBtn.addEventListener("click", () => {
-  socket.emit("undo");
+  if (socket.connected) {
+    socket.emit("undo");
+    return;
+  }
+  const stage = getCurrentStage();
+  if (stage.history.length === 0) return;
+  stage.redoStack.push(stage.history.pop());
+  renderCanvas();
 });
 
 redoBtn.addEventListener("click", () => {
-  socket.emit("redo");
+  if (socket.connected) {
+    socket.emit("redo");
+    return;
+  }
+  const stage = getCurrentStage();
+  if (stage.redoStack.length === 0) return;
+  stage.history.push(stage.redoStack.pop());
+  renderCanvas();
 });
 
 clearBtn.addEventListener("click", () => {
@@ -287,27 +310,64 @@ clearBtn.addEventListener("click", () => {
 });
 
 addStageBtn.addEventListener("click", () => {
-  socket.emit("addStage");
+  if (socket.connected) {
+    socket.emit("addStage");
+    return;
+  }
+  stages.push({
+    id: nextLocalId++,
+    name: `Page ${stages.length + 1}`,
+    history: [],
+    redoStack: [],
+    background: "#ffffff"
+  });
+  currentStageIndex = stages.length - 1;
+  renderCanvas();
 });
 
 prevStageBtn.addEventListener("click", () => {
   if (currentStageIndex > 0) {
-    socket.emit("changeStage", currentStageIndex - 1);
+    if (socket.connected) {
+      socket.emit("changeStage", currentStageIndex - 1);
+    } else {
+      currentStageIndex -= 1;
+      renderCanvas();
+    }
   }
 });
 
 nextStageBtn.addEventListener("click", () => {
   if (currentStageIndex < stages.length - 1) {
-    socket.emit("changeStage", currentStageIndex + 1);
+    if (socket.connected) {
+      socket.emit("changeStage", currentStageIndex + 1);
+    } else {
+      currentStageIndex += 1;
+      renderCanvas();
+    }
   }
 });
 
 deleteStageBtn.addEventListener("click", () => {
-  socket.emit("deleteStage");
+  if (socket.connected) {
+    socket.emit("deleteStage");
+    return;
+  }
+  if (stages.length <= 1) return;
+  stages.splice(currentStageIndex, 1);
+  if (currentStageIndex >= stages.length) {
+    currentStageIndex = stages.length - 1;
+  }
+  renderCanvas();
 });
 
 backgroundColorInput.addEventListener("change", () => {
-  socket.emit("setBackground", backgroundColorInput.value);
+  if (socket.connected) {
+    socket.emit("setBackground", backgroundColorInput.value);
+    return;
+  }
+  const stage = getCurrentStage();
+  stage.background = backgroundColorInput.value;
+  renderCanvas();
 });
 
 downloadBtn.addEventListener("click", () => {
